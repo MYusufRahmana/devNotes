@@ -1,7 +1,3 @@
-import { useNavigate } from 'react-router'
-import { source } from '@/features/notes/source'
-import { insertEpsonGuide } from '@/features/notes/epsonGuide'
-import { parseFrontmatter } from '@/lib/markdown'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Download, FileUp, ListChecks, LogOut, Package, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
@@ -54,10 +50,6 @@ function Segmented<T extends string>({ value, options, onChange, label }: { valu
 
 export function SettingsPage() {
   useDocumentTitle('Settings')
-  const navigate = useNavigate()
-  const [addingGuide, setAddingGuide] = useState(false)
-  const [addingEpsonGuide, setAddingEpsonGuide] = useState(false)
-  const epsonImportRunning = useRef(false)
   const { user, mode, signOut } = useAuth()
   const { theme, setTheme, readerFont, setReaderFont } = useTheme()
   const { data: categories = [] } = useCategories()
@@ -139,61 +131,6 @@ export function SettingsPage() {
       result.failed.forEach((f) => toast.error(`${f.file}: ${f.error}`))
     } finally {
       setImporting(false)
-    }
-  }
-
-  async function addEpsonGuide() {
-    if (epsonImportRunning.current) return
-    epsonImportRunning.current = true
-    setAddingEpsonGuide(true)
-    try {
-      const note = await insertEpsonGuide(source, `${import.meta.env.BASE_URL}guides/epson-l3250/`)
-      toast.success('Panduan Epson L3250 siap dibuka, lengkap dengan foto di isi catatan.')
-      navigate(`/edit/${note.id}`)
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      void qc.invalidateQueries()
-      epsonImportRunning.current = false
-      setAddingEpsonGuide(false)
-    }
-  }
-
-  async function addWindowsGuide() {
-    if (addingGuide) return
-    setAddingGuide(true)
-    try {
-      const slug = 'membuat-user-administrator-baru-di-windows-11'
-      const existing = await source.getNote({ slug })
-      if (existing) {
-        navigate(`/edit/${existing.id}`)
-        return
-      }
-      const response = await fetch(`${import.meta.env.BASE_URL}guides/windows11-admin.md`)
-      if (!response.ok) throw new Error('Panduan belum tersedia. Coba muat ulang setelah deploy selesai.')
-      const text = await response.text()
-      if (!text.startsWith('---')) throw new Error('File panduan tidak valid.')
-      const { body } = parseFrontmatter(text)
-      const content = body.replace(/^# .+\r?\n/, '').trim().replace(
-        /\]\(\/guides\//g,
-        `](${new URL(`${import.meta.env.BASE_URL}guides/`, window.location.origin).href}`,
-      )
-      const note = await source.createNote({
-        title: 'Membuat User Administrator Baru di Windows 11',
-        slug,
-        content_markdown: content,
-        note_type: 'GUIDE',
-        category_id: null,
-        status: 'DRAFT',
-        visibility: 'PRIVATE',
-      }, ['Windows 11', 'Administrator', 'Laptop Baru'])
-      await qc.invalidateQueries()
-      toast.success('Panduan bergambar disimpan sebagai draft privat.')
-      navigate(`/edit/${note.id}`)
-    } catch (e) {
-      toast.error(errorMessage(e))
-    } finally {
-      setAddingGuide(false)
     }
   }
 
@@ -362,23 +299,6 @@ export function SettingsPage() {
               e.target.value = ''
             }}
           />
-        </Section>
-
-        <Section title="Panduan Windows 11" description="Langkah klik membuat akun Administrator, lengkap dengan ilustrasi dan pemecahan masalah.">
-          <Button loading={addingGuide} onClick={addWindowsGuide}>
-            <Plus className="size-4" /> Tambahkan / buka catatan panduan
-          </Button>
-          <p className="mt-2 text-xs text-fg-muted">Disimpan sebagai draft privat. Jika sudah ada, catatan dibuka tanpa menimpa isinya.</p>
-        </Section>
-
-        <Section id="epson-guide" title="Panduan Epson L3250" description="Cleaning, nozzle check, informasi jaringan/IP, fotokopi, dan arti lampu dengan foto panel printer.">
-          <Button loading={addingEpsonGuide} onClick={addEpsonGuide}>
-            <Plus className="size-4" /> Tambahkan / buka panduan Epson L3250
-          </Button>
-          <p className="mt-2 text-xs text-fg-muted">
-            Foto otomatis diunggah ke isi catatan. Panduan baru disimpan sebagai draft privat;
-            catatan yang sudah ada dibuka tanpa menimpa isinya.
-          </p>
         </Section>
 
         <Section title="Account">

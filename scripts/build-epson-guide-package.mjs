@@ -16,7 +16,6 @@ import JSZip from 'jszip'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const photoPath = join(root, 'public/guides/epson-l3250/panel-epson-l3250.jpeg')
-const markdownPath = join(root, 'public/guides/epson-l3250/panduan-epson-l3250.md')
 const outputs = [
   join(root, 'public/guides/epson-l3250/devnotes-guide-epson-l3250.zip'),
   join(root, 'output/paket-panduan-interaktif-epson-l3250.zip'),
@@ -141,13 +140,13 @@ const guide = {
   actions,
 }
 
-// Reference sections kept from the Markdown guide (summary table, lights, practical order).
-const md = readFileSync(markdownPath, 'utf8').replace(/\r\n/g, '\n')
-const section = (n) => {
-  const start = md.indexOf(`\n## ${n}.`)
-  const next = md.indexOf('\n## ', start + 1)
-  return md.slice(start + 1, next === -1 ? undefined : next).trim()
+// Reference sections (summary table, lights, practical order), taken from the earlier Markdown guide.
+const SECTIONS = {
+  "2": "## 2. Ringkasan cepat: tekan tombol apa?\n\n| Tujuan | Kondisi awal | Tindakan |\n| --- | --- | --- |\n| **Cleaning biasa** | Printer menyala, siap, tanpa error | Tahan **Stop (6)** sekitar **5 detik** sampai Power berkedip. |\n| **Nozzle check** | Printer mati; ada kertas A4 | Tahan **Stop (6)**, lalu tekan **Power (1)**. Lepas keduanya setelah printer menyala. |\n| **Laporan koneksi** | Printer menyala; ada kertas | Tekan **Informasi (3)** sekali. |\n| **Status jaringan lengkap** | Printer menyala; ada kertas | Tahan **Informasi (3)** minimal **7 detik**, lalu lepaskan. |\n| **Fotokopi hitam-putih** | Dokumen di kaca; ada kertas | Tekan **Copy hitam-putih (4)** sekali. |\n| **Fotokopi warna** | Dokumen di kaca; ada kertas | Tekan **Copy warna (5)** sekali. |\n| **Batalkan cetak / copy biasa** | Pekerjaan sedang berlangsung | Tekan **Stop (6)** sekali; jangan ditahan untuk cleaning. |\n\n**Bedakan tiga hal:** nozzle check mencetak pola pemeriksaan; cleaning membersihkan jalur nozzle; laporan jaringan memeriksa koneksi, bukan kualitas tinta.",
+  "8": "## 8. Arti lampu yang sering ditemui\n\n| Kondisi | Arti / tindakan |\n| --- | --- |\n| Power berkedip | Printer sibuk. Tunggu; saat cleaning jangan dimatikan. |\n| Lampu kertas menyala | Kertas habis atau beberapa lembar masuk bersamaan. Perbaiki pemasukan kertas, lalu tekan salah satu tombol Copy untuk menghapus error. |\n| Lampu kertas berkedip | Ada kertas macet. Keluarkan kertas sesuai petunjuk manual, lalu tekan salah satu tombol Copy. |\n| Lampu tinta menyala | Bisa terkait pengisian tinta awal yang belum selesai; jangan langsung menyimpulkan tinta habis. Periksa proses setup dan level tangki. |\n| Lampu tinta dan kertas berkedip bersamaan | Bantalan tinta mendekati/di akhir masa pakai. Hubungi Epson. |\n| Lampu tinta dan kertas berkedip bergantian | Bantalan tinta pencetakan tanpa bingkai memerlukan pemeriksaan layanan. Hubungi Epson. |\n| Lampu Wi-Fi dan Wi-Fi Direct berkedip karena error koneksi | Tekan Wi-Fi untuk menghapus error, lalu coba pengaturan koneksi lagi. |\n\nSumber: [Epson — status lampu L3250](https://files.support.epson.com/docid/cpd6/cpd60185/source/troubleshooting/reference/l3250/problem_light_status_l3250.html).",
+  "9": "## 9. Urutan praktis saat hasil cetak buruk\n\n**Nozzle check → periksa pola → cleaning jika perlu → tunggu selesai → nozzle check lagi.**\n\nJika masalahnya printer tidak ditemukan di jaringan, gunakan **Informasi (3)** untuk mencetak laporan; cleaning tidak memperbaiki koneksi Wi-Fi. Jika ingin salinan dokumen di kaca, gunakan tombol **Copy**, bukan Informasi.\n\nCatatan ini tidak menjalankan reset jaringan. Kombinasi tombol saat menyalakan printer dapat memiliki fungsi berbeda; ikuti urutan yang tertulis."
 }
+const section = (n) => SECTIONS[n]
 const intro = 'Panduan praktis berdasarkan panel Epson L3250 pada foto milik pengguna: cleaning, nozzle check, informasi jaringan/IP, fotokopi, Wi-Fi, dan arti lampu. Petunjuk dicocokkan dengan manual resmi Epson L3250; diperiksa 27 November 2026.'
 
 const body = [
