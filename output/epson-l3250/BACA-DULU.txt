@@ -1,0 +1,17 @@
+CARA MEMASUKKAN KE DEVNOTES
+
+1. Ekstrak paket ZIP ini terlebih dahulu.
+2. Login sebagai owner, buka Settings > Backup & import > Choose files.
+3. Pilih panduan-epson-l3250.md. Catatan diimpor sebagai draft privat.
+4. Buka catatan di editor. Pada bagian "Kenali tombol pada foto", hapus baris Markdown gambar lokal dan kotak petunjuk impor.
+5. Letakkan kursor pada posisi gambar itu. Klik Sisipkan gambar, lalu pilih panel-epson-l3250.jpeg dari paket ini. Alternatif: salin foto dan Ctrl+V ke isi catatan.
+6. Tunggu unggahan selesai, lihat Preview / Split, dan tunggu status Saved.
+7. Jika ingin dibaca pengunjung, pilih Public dan Publish setelah diperiksa.
+
+Impor Markdown di versi DevNotes saat ini belum otomatis mengunggah file gambar yang menyertainya. Karena itu foto perlu dimasukkan sekali lewat editor. Jangan tempel alamat D:/... karena pengunjung tidak bisa mengakses file di laptop Anda.
+
+panduan-epson-l3250.html adalah versi baca mandiri dengan foto tertanam dan penanda tombol interaktif. Buka dengan browser, tanpa memerlukan koneksi internet untuk menampilkan foto. Versi HTML tidak diimpor ke DevNotes.
+
+peta-tombol.svg adalah diagram vektor dengan lapisan penanda di atas foto asli yang tertanam. Foto asli tidak diubah. Nomor tombol sama dengan tabel pada tutorial. File SVG bukan format unggahan gambar DevNotes; gunakan JPEG yang disertakan.
+
+Sumber teknis: manual resmi Epson L3250. Semua tautan sumber dicantumkan di dalam catatan.

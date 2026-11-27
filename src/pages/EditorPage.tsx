@@ -733,6 +733,13 @@ export function EditorPage() {
           )}
         </div>
 
+        {view !== 'preview' && (
+          <p className="mt-3 text-xs text-fg-muted">
+            Klik isi catatan lalu tekan Ctrl+V untuk menempel screenshot, atau pilih Sisipkan gambar.
+            Gambar muncul di Preview / Split. Maksimal 10 MB per gambar.
+          </p>
+        )}
+
         {/* Body */}
         <div className={cn('mt-6', view === 'split' && 'grid grid-cols-2 gap-10')}>
           <div className={cn(view === 'preview' && 'hidden')}>

@@ -80,8 +80,8 @@ export function EditorToolbar({
         </div>
       ))}
       <span className="mx-1 h-4 w-px bg-line" aria-hidden />
-      <button type="button" title="Insert image at cursor — add a caption with ![alt](url &quot;Caption&quot;)" aria-label="Insert image" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onImage} className={btn}>
-        <ImagePlus className="size-4" />
+      <button type="button" title="Sisipkan gambar ke isi catatan pada posisi kursor" aria-label="Sisipkan gambar ke isi catatan" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onImage} className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-40">
+        <ImagePlus className="size-4" /> Sisipkan gambar
       </button>
       <button type="button" title="Attach file" aria-label="Attach file" disabled={disabled} onClick={onAttach} className={btn}>
         <Paperclip className="size-4" />

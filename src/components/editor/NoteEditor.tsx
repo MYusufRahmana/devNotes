@@ -14,8 +14,6 @@ export interface NoteEditorHandle {
  * Markdown textarea with list continuation, Tab indent, formatting shortcuts,
  * and paste / drag-and-drop image upload.
  */
-const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 export const NoteEditor = forwardRef<
   NoteEditorHandle,
   {
@@ -65,26 +63,41 @@ export const NoteEditor = forwardRef<
       ta.setSelectionRange(pos.start, pos.end)
     }
 
-    // Each image becomes its own block (rendered as a figure), placed at the caret.
-    const jobs = valid.map((file, i) => {
-      const alt = file.name.replace(/\.[^.]+$/, '').replace(/[[\]]/g, '').replace(/[-_]+/g, ' ')
-      const token = `![Uploading ${alt}… ${Date.now().toString(36)}${i}]()`
+    // Apply replacements to the DOM immediately. React may batch multiple upload
+    // completions, so reading the previous render can otherwise lose an image.
+    function replaceUpload(token: string, replacement: string) {
+      if (!ta?.isConnected || !ta.value.includes(token)) return
+      const start = ta.selectionStart
+      const end = ta.selectionEnd
+      const index = ta.value.indexOf(token)
+      const next = ta.value.replace(token, replacement)
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set
+      setter?.call(ta, next)
+      const adjust = (position: number) => position <= index ? position
+        : position >= index + token.length ? position + replacement.length - token.length
+        : index + replacement.length
+      ta.setSelectionRange(adjust(start), adjust(end))
+      rememberCaret()
+      onChange(next)
+    }
+
+    const jobs = valid.map((file) => {
+      const alt = file.name.replace(/\.[^.]+$/, '').replace(/[\\[\]<>`*_\r\n]/g, '').replace(/[-_]+/g, ' ') || 'Screenshot'
+      const token = `![Uploading ${alt}… ${crypto.randomUUID()}]()`
       cmd.insertBlock(ta, token)
       return { file, alt, token }
     })
     rememberCaret()
 
-    await Promise.all(
-      jobs.map(async ({ file, alt, token }) => {
-        try {
-          const url = await onUploadImage(file)
-          onChange((taRef.current?.value ?? '').replace(token, `![${alt}](${url})`))
-        } catch (e) {
-          onError(e instanceof Error ? e.message : 'Image upload failed')
-          onChange((taRef.current?.value ?? '').replace(new RegExp(`\\n*${escapeRe(token)}\\n*`), '\n\n'))
-        }
-      }),
-    )
+    await Promise.all(jobs.map(async ({ file, alt, token }) => {
+      try {
+        const url = await onUploadImage(file)
+        replaceUpload(token, `![${alt}](<${url}>)`)
+      } catch (e) {
+        onError(e instanceof Error ? e.message : 'Image upload failed')
+        replaceUpload(token, '')
+      }
+    }))
   }
 
   useImperativeHandle(ref, () => ({
@@ -123,7 +136,12 @@ export const NoteEditor = forwardRef<
   }
 
   function onPaste(e: React.ClipboardEvent<HTMLTextAreaElement>) {
-    const images = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith('image/'))
+    const clipboardFiles = Array.from(e.clipboardData.files)
+    const files = clipboardFiles.length ? clipboardFiles : Array.from(e.clipboardData.items)
+      .filter((item) => item.kind === 'file')
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => file !== null)
+    const images = files.filter((file) => file.type.startsWith('image/'))
     if (images.length) {
       e.preventDefault()
       insertImages(images)
