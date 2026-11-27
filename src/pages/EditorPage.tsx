@@ -13,6 +13,7 @@ import {
   Archive,
   Download,
   FolderOpen,
+  ListChecks,
   Plus,
   Undo2,
 } from 'lucide-react'
@@ -25,6 +26,10 @@ import { NoteEditor, type NoteEditorHandle } from '@/components/editor/NoteEdito
 import { TagInput } from '@/components/editor/TagInput'
 import { TemplatePicker } from '@/components/editor/TemplatePicker'
 import { Markdown } from '@/components/notes/Markdown'
+import { GuideEditorDialog } from '@/components/guides/GuideEditorDialog'
+import { GuideContext } from '@/components/guides/InteractiveGuide'
+import { isInsideFence } from '@/components/editor/commands'
+import { emptyGuide, findGuideBlocks, parseGuideJson, serializeGuide, type GuideData, type GuideFence } from '@/features/guides/schema'
 import { AttachmentList } from '@/components/notes/AttachmentList'
 import { Button } from '@/components/ui/Button'
 import { Menu } from '@/components/ui/Menu'
@@ -127,6 +132,16 @@ function clearBackup(id: string) {
   }
 }
 
+/** ID of a guide fence, or null when its JSON is broken. */
+function guideIdOf(block: GuideFence): string | null {
+  try {
+    const id = (JSON.parse(block.json) as { id?: unknown }).id
+    return typeof id === 'string' ? id : null
+  } catch {
+    return null
+  }
+}
+
 // ─────────────────────────────────────────────────────────────
 // Page
 // ─────────────────────────────────────────────────────────────
@@ -151,6 +166,7 @@ export function EditorPage() {
   const [noteId, setNoteId] = useState<string | null>(id ?? null)
   const [backup, setBackup] = useState<Backup | null>(null)
   const [categoryDialog, setCategoryDialog] = useState(false)
+  const [guideEdit, setGuideEdit] = useState<{ initial: GuideData; targetId: string | null; at: number } | null>(null)
   const [viewPref, setViewPref] = useLocalStorage<View>('devnotes:editor-view', 'write')
   const view: View = viewPref === 'split' && !isWide ? 'write' : viewPref
 
@@ -503,6 +519,68 @@ export function EditorPage() {
     }
   }
 
+  // ── Interactive guides ──────────────────────────────────
+  /** Opens the visual editor for the guide under the caret / with this id, or a new one. */
+  function openGuideEditor(targetId?: string) {
+    const d = draftRef.current
+    if (!d) return
+    const blocks = findGuideBlocks(d.content)
+    const ta = view !== 'preview' ? editorRef.current?.textarea() : null
+    const block = targetId
+      ? blocks.find((b) => guideIdOf(b) === targetId)
+      : ta
+        ? blocks.find((b) => ta.selectionStart >= b.start && ta.selectionStart <= b.end)
+        : undefined
+    if (block) {
+      const parsed = parseGuideJson(block.json, { allowBlob: true })
+      if (!parsed.ok) {
+        toast.error(`Blok panduan ini tidak valid (${parsed.errors[0]}). Perbaiki atau hapus blok \`devnotes-guide\` tersebut.`)
+        return
+      }
+      setGuideEdit({ initial: parsed.data, targetId: parsed.data.id, at: block.start })
+    } else {
+      setGuideEdit({ initial: emptyGuide(), targetId: null, at: ta ? ta.selectionEnd : d.content.length })
+    }
+  }
+
+  function saveGuide(data: GuideData) {
+    const d = draftRef.current
+    if (!d || !guideEdit) return
+    const fence = serializeGuide(data)
+    let content = d.content
+    const target = guideEdit.targetId ? findGuideBlocks(content).find((b) => guideIdOf(b) === guideEdit.targetId) : undefined
+    if (target) {
+      content = content.slice(0, target.start) + fence + content.slice(target.end)
+    } else {
+      // Never insert inside another code block.
+      let at = Math.min(guideEdit.at, content.length)
+      if (isInsideFence(content, at)) at = content.length
+      const before = content.slice(0, at)
+      const after = content.slice(at)
+      const lead = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n'
+      const trail = after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n'
+      content = before + lead + fence + trail + after
+    }
+    change({ content })
+    setGuideEdit(null)
+    toast.success(target ? 'Panduan interaktif diperbarui' : 'Panduan interaktif disisipkan')
+  }
+
+  const guideList = useMemo(
+    () =>
+      findGuideBlocks(draft?.content ?? '').map((b, i) => {
+        const parsed = parseGuideJson(b.json, { allowBlob: true })
+        return { key: `${i}-${b.start}`, id: parsed.ok ? parsed.data.id : null, title: parsed.ok ? parsed.data.title || `Panduan ${i + 1}` : `Panduan ${i + 1} (tidak valid)` }
+      }),
+    [draft?.content],
+  )
+  const guideContext = useMemo(
+    () => ({ scope: `editor:${noteId ?? 'new'}`, persistProgress: false, onEdit: (gid: string) => openGuideEditor(gid) }),
+    // openGuideEditor reads refs only; the latest closure is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [noteId, view],
+  )
+
   // ── Shortcuts ───────────────────────────────────────────
   useHotkey('mod+s', (e) => {
     e.preventDefault()
@@ -517,7 +595,7 @@ export function EditorPage() {
     e.preventDefault()
     setViewPref(view === 'preview' ? 'write' : 'preview')
   })
-  useHotkey('escape', () => !picking && back(), { allowInInputs: true, enabled: !categoryDialog })
+  useHotkey('escape', () => !picking && back(), { allowInInputs: true, enabled: !categoryDialog && !guideEdit })
 
   // Auto-grow title
   useEffect(() => {
@@ -729,6 +807,7 @@ export function EditorPage() {
               getTextarea={() => editorRef.current?.textarea() ?? null}
               onImage={() => imageInput.current?.click()}
               onAttach={() => fileInput.current?.click()}
+              onGuide={() => openGuideEditor()}
             />
           )}
         </div>
@@ -737,7 +816,24 @@ export function EditorPage() {
           <p className="mt-3 text-xs text-fg-muted">
             Klik isi catatan lalu tekan Ctrl+V untuk menempel screenshot, atau pilih Sisipkan gambar.
             Gambar muncul di Preview / Split. Maksimal 10 MB per gambar.
+            Pilih <strong className="font-medium">Sisipkan panduan interaktif</strong> untuk foto dengan penanda, tombol tindakan, dan langkah.
           </p>
+        )}
+        {guideList.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[12.5px] text-fg-muted">
+            <ListChecks className="size-3.5" /> Panduan interaktif di catatan ini:
+            {guideList.map((g) => (
+              <button
+                key={g.key}
+                type="button"
+                disabled={!g.id}
+                onClick={() => g.id && openGuideEditor(g.id)}
+                className="rounded-full border border-line px-2 py-0.5 text-fg hover:bg-hover disabled:opacity-60"
+              >
+                Edit “{g.title}”
+              </button>
+            ))}
+          </div>
         )}
 
         {/* Body */}
@@ -755,7 +851,9 @@ export function EditorPage() {
           {view !== 'write' && (
             <div className={cn(view === 'split' && 'thin-scroll sticky top-28 max-h-[calc(100dvh-8rem)] overflow-y-auto border-l border-line-soft pl-10')}>
               {draft.content.trim() ? (
-                <Markdown content={stripDuplicateTitle(draft.content, draft.title)} serif={readerFont === 'serif'} />
+                <GuideContext.Provider value={guideContext}>
+                  <Markdown content={stripDuplicateTitle(draft.content, draft.title)} serif={readerFont === 'serif'} />
+                </GuideContext.Provider>
               ) : (
                 <p className="text-sm text-fg-faint">Nothing to preview yet.</p>
               )}
@@ -817,6 +915,15 @@ export function EditorPage() {
           e.target.value = ''
         }}
       />
+      {guideEdit && (
+        <GuideEditorDialog
+          open
+          initial={guideEdit.initial}
+          onSave={saveGuide}
+          onClose={() => setGuideEdit(null)}
+          onUpload={uploadImage}
+        />
+      )}
       <CategoryDialog open={categoryDialog} onClose={() => setCategoryDialog(false)} onSaved={(c) => change({ category_id: c.id })} />
     </div>
   )

@@ -47,6 +47,7 @@ Deploy ke Vercel: set tiga env di atas. `vercel.json` sudah meng-handle SPA rewr
 | Organisasi | Kategori (ikon, urutan, CRUD), tag dengan autocomplete, Favorite, Pin (tampil pertama di Home), Draft, Archive (Undo, Restore, Delete permanen hanya dari Archive). |
 | Visibilitas | Private / Public. Public hanya terlihat setelah Published. Slug dikunci setelah publish pertama supaya link tidak putus. |
 | Portabilitas | Export satu catatan (.md + frontmatter), export semua (.zip per kategori), import banyak .md (frontmatter → H1 → nama file). |
+| Panduan interaktif | Foto dengan penanda bernomor yang bisa diklik, tombol tindakan (mis. Cleaning, Nozzle check, Wi-Fi) yang menyorot penanda terkait, dan langkah demi langkah dengan progres pembaca per perangkat. Dibuat lewat editor visual **Sisipkan panduan interaktif**, bisa diimpor/ekspor sebagai paket `.zip`. Lihat [docs/interactive-guides.md](docs/interactive-guides.md). |
 | Lainnya | Dark mode (system/light/dark), font baca sans/serif, sidebar collapsible (`Ctrl+\`), drawer mobile, shortcut (`?` untuk daftar lengkap). |
 
 ### Shortcut utama
@@ -60,7 +61,20 @@ Deploy ke Vercel: set tiga env di atas. `vercel.json` sudah meng-handle SPA rewr
 - `note-images` adalah bucket publik dengan path `<uid>/<note>/…` yang tidak bisa ditebak. `note-attachments` bersifat privat dan diakses lewat signed URL 5 menit. Lampiran pada catatan publik bisa diunduh pengunjung, lampiran lain tidak.
 - File executable ditolak, baik di client maupun lewat `allowed_mime_types` bucket.
 - Markdown dirender tanpa raw HTML, jadi isi catatan tidak bisa menyisipkan script.
+- Panduan interaktif disimpan sebagai JSON tervalidasi di dalam `content_markdown` dan dirender oleh komponen React. HTML/JS dari paket impor tidak pernah dijalankan (tanpa `dangerouslySetInnerHTML`, tanpa iframe). Karena tersimpan di kolom yang sama, aturan owner, Private/Public, Draft/Published, dan RLS berlaku tanpa perubahan database.
 - `updated_at` hanya berubah saat konten berubah. Toggle pin/favorite tidak mengacak urutan "Recently updated".
+
+## Tes
+
+```bash
+npm test                     # unit + integrasi (schema, paket ZIP, impor/ekspor, unggahan, akses Private/Public)
+npm run build
+# Opsional, butuh Playwright:
+npx vite preview --port 4173 &
+BASE_URL=http://localhost:4173 node tests/e2e/interactive-guide.e2e.mjs
+```
+
+Paket contoh Epson dibangun ulang dengan `npm run build:sample`.
 
 ## Struktur
 
@@ -71,10 +85,12 @@ src/
 │   ├── layout/     AppShell, AppSidebar, MobileSidebar, AppHeader, ShortcutsDialog
 │   ├── notes/      NoteListItem, NoteCollection, NoteReader, Markdown, TableOfContents, AttachmentList
 │   ├── editor/     NoteEditor, EditorToolbar, CodeBlock, TagInput, TemplatePicker, commands
+│   ├── guides/     InteractiveGuide (reader), GuideStage (foto + penanda), GuideEditorDialog, GuideImportDialog
 │   ├── search/     CommandPalette
 │   └── ui/         Button, Dialog/Confirm, Menu, Tooltip, Toast, misc
 ├── features/
 │   ├── notes/      DataSource interface, Supabase + local adapters, hooks, import/export
+│   ├── guides/     schema + validasi, paket ZIP (impor/ekspor), progres pembaca
 │   ├── search/     ranking (mirror dari SQL)
 │   ├── auth/ theme/ categories/
 ├── pages/          Home, AllNotes, Favorites/Pinned, Drafts, Archive, Category, Note, Editor, Settings, Login

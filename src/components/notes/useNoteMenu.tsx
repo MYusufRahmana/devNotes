@@ -5,6 +5,7 @@ import {
   Download,
   ExternalLink,
   Link2,
+  Package,
   Pencil,
   Pin,
   PinOff,
@@ -19,6 +20,7 @@ import { useToast } from '@/components/ui/Toast'
 import { copyText } from '@/components/editor/CodeBlock'
 import { useCategoryMap, useNoteActions } from '@/features/notes/hooks'
 import { exportNote } from '@/features/notes/portability'
+import { downloadGuidePackage } from '@/features/guides/portable'
 import { source } from '@/features/notes/source'
 import { errorMessage } from '@/lib/utils'
 
@@ -37,6 +39,18 @@ export function useNoteMenu() {
     try {
       const full = await source.getNote({ id: note.id })
       if (full) exportNote(full, full.category_id ? categories.get(full.category_id) : null)
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+
+  async function doExportPackage(note: NoteSummary) {
+    try {
+      const full = await source.getNote({ id: note.id })
+      if (!full) return
+      const warnings = await downloadGuidePackage(full, full.category_id ? categories.get(full.category_id) : null)
+      if (warnings.length) warnings.slice(0, 3).forEach((w) => toast.error(w))
+      else toast.success('Paket panduan diunduh')
     } catch (e) {
       toast.error(errorMessage(e))
     }
@@ -64,6 +78,7 @@ export function useNoteMenu() {
       return [
         { label: 'Restore', icon: ArchiveRestore, onSelect: () => actions.restore(note) },
         { label: 'Export as Markdown', icon: Download, onSelect: () => doExport(note) },
+        { label: 'Ekspor paket panduan (.zip)', icon: Package, onSelect: () => doExportPackage(note) },
         'separator',
         { label: 'Delete permanently', icon: Trash2, danger: true, onSelect: () => deleteForever(note, afterDelete) },
       ]
@@ -91,6 +106,7 @@ export function useNoteMenu() {
         },
       },
       { label: 'Export as Markdown', icon: Download, onSelect: () => doExport(note) },
+      { label: 'Ekspor paket panduan (.zip)', icon: Package, onSelect: () => doExportPackage(note) },
       'separator',
       { label: 'Archive', icon: Archive, onSelect: () => actions.archive(note) },
     ]

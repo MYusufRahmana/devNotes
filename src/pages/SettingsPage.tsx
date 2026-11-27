@@ -4,7 +4,7 @@ import { insertEpsonGuide } from '@/features/notes/epsonGuide'
 import { parseFrontmatter } from '@/lib/markdown'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Download, FileUp, LogOut, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Download, FileUp, ListChecks, LogOut, Package, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import type { Category } from '@/types'
 import { AppHeader } from '@/components/layout/AppHeader'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +15,8 @@ import { CategoryDialog } from '@/features/categories/CategoryDialog'
 import { categoryIcon } from '@/features/categories/icons'
 import { useCategories, useCategoryActions, useCounts } from '@/features/notes/hooks'
 import { exportAll, importMarkdownFiles } from '@/features/notes/portability'
+import { readGuidePackage, type PackagePreview } from '@/features/guides/package'
+import { GuideImportDialog } from '@/components/guides/GuideImportDialog'
 import { useTheme, type ReaderFont, type Theme } from '@/features/theme/ThemeProvider'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { cn, errorMessage } from '@/lib/utils'
@@ -70,6 +72,9 @@ export function SettingsPage() {
   const [importing, setImporting] = useState(false)
   const [dragOver, setDragOver] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const packageRef = useRef<HTMLInputElement>(null)
+  const [pkg, setPkg] = useState<{ preview: PackagePreview; name: string } | null>(null)
+  const [readingPkg, setReadingPkg] = useState(false)
 
   useEffect(() => {
     if (location.hash) document.querySelector(location.hash)?.scrollIntoView()
@@ -98,7 +103,32 @@ export function SettingsPage() {
     }
   }
 
+  /** Reads and validates a guide package, then shows the preview dialog. Nothing is saved yet. */
+  async function openPackage(file: Blob, name: string) {
+    if (readingPkg) return
+    setReadingPkg(true)
+    try {
+      setPkg({ preview: await readGuidePackage(file), name })
+    } catch (e) {
+      toast.error(`Paket tidak bisa dibaca: ${errorMessage(e)}`)
+    } finally {
+      setReadingPkg(false)
+    }
+  }
+
+  async function openSamplePackage() {
+    try {
+      const response = await fetch(`${import.meta.env.BASE_URL}guides/epson-l3250/devnotes-guide-epson-l3250.zip`)
+      if (!response.ok) throw new Error('Paket contoh belum tersedia. Muat ulang setelah deploy selesai.')
+      await openPackage(await response.blob(), 'devnotes-guide-epson-l3250.zip (contoh)')
+    } catch (e) {
+      toast.error(errorMessage(e))
+    }
+  }
+
   async function runImport(files: File[]) {
+    const zip = files.find((f) => /\.zip$/i.test(f.name))
+    if (zip && !files.some((f) => /\.(md|markdown|txt)$/i.test(f.name))) return openPackage(zip, zip.name)
     const md = files.filter((f) => /\.(md|markdown|txt)$/i.test(f.name))
     if (!md.length) return toast.error('Choose .md files to import.')
     setImporting(true)
@@ -303,6 +333,37 @@ export function SettingsPage() {
           </div>
         </Section>
 
+        <Section
+          id="guide-package"
+          title="Paket panduan interaktif"
+          description="Impor atau pindahkan panduan berisi foto, penanda, tombol tindakan, dan langkah (.zip berisi manifest.json + gambar)."
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button loading={readingPkg} onClick={() => packageRef.current?.click()}>
+              <Package className="size-4" /> Pilih paket (.zip)
+            </Button>
+            <Button variant="ghost" onClick={openSamplePackage} disabled={readingPkg}>
+              <ListChecks className="size-4" /> Buka contoh: Epson L3250
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-fg-muted">
+            Preview dan hasil validasi tampil sebelum disimpan. Gambar diunggah ke penyimpanan DevNotes dan ditautkan otomatis.
+            HTML atau JavaScript di dalam paket tidak pernah dijalankan. Untuk ekspor, buka menu ⋯ pada catatan lalu pilih
+            Ekspor paket panduan.
+          </p>
+          <input
+            ref={packageRef}
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) void openPackage(f, f.name)
+              e.target.value = ''
+            }}
+          />
+        </Section>
+
         <Section title="Panduan Windows 11" description="Langkah klik membuat akun Administrator, lengkap dengan ilustrasi dan pemecahan masalah.">
           <Button loading={addingGuide} onClick={addWindowsGuide}>
             <Plus className="size-4" /> Tambahkan / buka catatan panduan
@@ -356,6 +417,7 @@ export function SettingsPage() {
           </div>
         </Section>
       </div>
+      <GuideImportDialog preview={pkg?.preview ?? null} fileName={pkg?.name ?? ''} categories={categories} onClose={() => setPkg(null)} />
       <CategoryDialog open={dialog.open} category={dialog.category} onClose={() => setDialog({ open: false, category: null })} />
     </>
   )

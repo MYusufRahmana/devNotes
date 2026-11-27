@@ -7,6 +7,7 @@ import { NOTE_TYPE_META } from '@/lib/noteTypes'
 import { formatDate } from '@/lib/date'
 import { countHeadings, stripDuplicateTitle } from '@/lib/markdown'
 import { Markdown } from './Markdown'
+import { GuideContext } from '@/components/guides/InteractiveGuide'
 import { SmartImage } from './SmartImage'
 import { TableOfContents } from './TableOfContents'
 import { AttachmentList } from './AttachmentList'
@@ -87,7 +88,9 @@ export function NoteReader({ note, category, showAttachments = true }: { note: N
 
         <div ref={articleRef}>
           {content.trim() ? (
-            <Markdown content={content} serif={readerFont === 'serif'} />
+            <GuideContext.Provider value={{ scope: note.id, persistProgress: true }}>
+              <Markdown content={content} serif={readerFont === 'serif'} />
+            </GuideContext.Provider>
           ) : (
             <p className="text-fg-faint italic">This note is empty.</p>
           )}

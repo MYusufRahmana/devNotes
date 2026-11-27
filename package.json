@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.cjs",
+    "build:sample": "node scripts/build-epson-guide-package.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",

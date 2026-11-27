@@ -10,6 +10,7 @@ import type {
   SearchHit,
 } from '@/types'
 import { makeExcerpt, readingTime } from '@/lib/markdown'
+import { markdownWithoutGuideJson } from '@/features/guides/schema'
 
 export interface SearchOptions {
   includeArchived?: boolean
@@ -50,9 +51,11 @@ export interface DataSource {
 /** Fields that are always derived from content, never typed by the user. */
 export function derived(patch: NotePatch): Partial<Pick<Note, 'excerpt' | 'reading_time'>> {
   if (patch.content_markdown === undefined) return {}
+  // Interactive guides count by their readable text, not their JSON.
+  const readable = markdownWithoutGuideJson(patch.content_markdown)
   return {
-    excerpt: makeExcerpt(patch.content_markdown) || null,
-    reading_time: readingTime(patch.content_markdown),
+    excerpt: makeExcerpt(readable) || null,
+    reading_time: readingTime(readable),
   }
 }
 

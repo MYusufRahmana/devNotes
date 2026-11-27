@@ -6,6 +6,7 @@ import {
   Italic,
   Link2,
   List,
+  ListChecks,
   ListOrdered,
   Paperclip,
   Quote,
@@ -45,11 +46,15 @@ export function EditorToolbar({
   getTextarea,
   onImage,
   onAttach,
+  onGuide,
+  guideLabel = 'Sisipkan panduan interaktif',
   disabled,
 }: {
   getTextarea: () => HTMLTextAreaElement | null
   onImage: () => void
   onAttach: () => void
+  onGuide?: () => void
+  guideLabel?: string
   disabled?: boolean
 }) {
   const btn =
@@ -83,6 +88,19 @@ export function EditorToolbar({
       <button type="button" title="Sisipkan gambar ke isi catatan pada posisi kursor" aria-label="Sisipkan gambar ke isi catatan" disabled={disabled} onMouseDown={(e) => e.preventDefault()} onClick={onImage} className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-40">
         <ImagePlus className="size-4" /> Sisipkan gambar
       </button>
+      {onGuide && (
+        <button
+          type="button"
+          title={`${guideLabel}: foto dengan penanda, tombol tindakan, dan langkah`}
+          aria-label={guideLabel}
+          disabled={disabled}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onGuide}
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] text-fg-muted hover:bg-hover hover:text-fg disabled:opacity-40"
+        >
+          <ListChecks className="size-4" /> {guideLabel}
+        </button>
+      )}
       <button type="button" title="Attach file" aria-label="Attach file" disabled={disabled} onClick={onAttach} className={btn}>
         <Paperclip className="size-4" />
       </button>

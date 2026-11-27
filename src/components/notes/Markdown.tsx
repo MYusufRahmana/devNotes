@@ -5,6 +5,8 @@ import rehypeSlug from 'rehype-slug'
 import { CodeBlock } from '@/components/editor/CodeBlock'
 import { LOCAL_IMAGE_PROTOCOL } from '@/features/notes/localSource'
 import { SmartImage } from './SmartImage'
+import { GuideBlock } from '@/components/guides/InteractiveGuide'
+import { GUIDE_LANG } from '@/features/guides/schema'
 import { cn } from '@/lib/utils'
 
 function textOf(node: ReactNode): string {
@@ -56,6 +58,8 @@ const components: Components = {
     const child = Array.isArray(children) ? children[0] : children
     const props = isValidElement<{ className?: string; children?: ReactNode }>(child) ? child.props : {}
     const lang = /language-([\w+#.-]+)/.exec(props.className ?? '')?.[1]
+    // Interactive guide: structured JSON rendered by app components, never executed.
+    if (lang === GUIDE_LANG) return <GuideBlock json={textOf(props.children)} />
     const codeNode = node?.children?.[0] as { data?: { meta?: unknown } } | undefined
     return <CodeBlock code={textOf(props.children)} lang={lang} title={metaTitle(codeNode?.data?.meta)} />
   },
@@ -89,8 +93,11 @@ const components: Components = {
   img: ({ node: _n, src, ...props }) => <SmartImage src={typeof src === 'string' ? src : undefined} zoomable placeholderClassName="inline-block h-6 w-24" {...props} />,
 }
 
-function urlTransform(url: string) {
-  return url.startsWith(LOCAL_IMAGE_PROTOCOL) ? url : defaultUrlTransform(url)
+function urlTransform(url: string, key: string) {
+  if (url.startsWith(LOCAL_IMAGE_PROTOCOL)) return url
+  // In-browser previews of import packages use blob: images.
+  if (key === 'src' && /^blob:https?:\/\//.test(url)) return url
+  return defaultUrlTransform(url)
 }
 
 function MarkdownImpl({ content, serif, className }: { content: string; serif?: boolean; className?: string }) {
